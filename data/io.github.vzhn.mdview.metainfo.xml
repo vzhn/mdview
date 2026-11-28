@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.vzhn.mdview</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Markdown Viewer</name>
+  <summary>View Markdown files</summary>
+  <developer id="io.github.vzhn">
+    <name>Vladimir Zhilin</name>
+  </developer>
+  <description>
+    <p>
+      A small, fast viewer for Markdown documents. It renders GitHub-flavoured
+      Markdown with tables, task lists and syntax-highlighted code, follows the
+      system light and dark style, and reloads the document whenever the file
+      changes on disk.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.vzhn.mdview.desktop</launchable>
+  <provides>
+    <binary>mdview</binary>
+    <mediatype>text/markdown</mediatype>
+  </provides>
+  <url type="homepage">https://github.com/vzhn/mdview</url>
+  <url type="bugtracker">https://github.com/vzhn/mdview/issues</url>
+  <url type="vcs-browser">https://github.com/vzhn/mdview</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A rendered document</caption>
+      <image>https://raw.githubusercontent.com/vzhn/mdview/main/docs/screenshot.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-11-28">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

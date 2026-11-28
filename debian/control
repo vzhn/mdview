@@ -1,0 +1,32 @@
+Source: mdview
+Section: text
+Priority: optional
+Maintainer: Vladimir Zhilin <vzhn@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               meson,
+               python3:any,
+               appstream <!nocheck>,
+               desktop-file-utils <!nocheck>
+Standards-Version: 4.7.0
+Homepage: https://github.com/vzhn/mdview
+Vcs-Browser: https://github.com/vzhn/mdview
+Vcs-Git: https://github.com/vzhn/mdview.git
+Rules-Requires-Root: no
+
+Package: mdview
+Architecture: all
+Depends: ${misc:Depends},
+         ${python3:Depends},
+         python3-gi,
+         gir1.2-gtk-4.0,
+         gir1.2-adw-1,
+         gir1.2-webkit-6.0,
+         python3-markdown-it,
+         python3-linkify-it,
+         python3-pygments
+Description: small Markdown viewer for GNOME
+ mdview renders GitHub-flavoured Markdown (tables, task lists,
+ syntax-highlighted code) in a GTK 4 / libadwaita window, follows the
+ system light and dark style, and reloads the document when the file
+ changes on disk.

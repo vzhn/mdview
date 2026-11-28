@@ -36,12 +36,41 @@ python3-markdown-it python3-linkify-it python3-pygments`.
 
 ## Install
 
+Packages are attached to each [GitHub release](https://github.com/vzhn/mdview/releases).
+
+**Debian / Ubuntu** (Debian 13, Ubuntu 24.04 or newer):
+
+```sh
+sudo apt install ./mdview_*_all.deb
+```
+
+**Fedora:**
+
+```sh
+sudo dnf install ./mdview-*.noarch.rpm
+```
+
+**Gentoo:** copy `packaging/gentoo/app-text/mdview` into a local overlay, then:
+
+```sh
+ebuild mdview-0.1.0.ebuild manifest   # or mdview-9999.ebuild for the git version
+emerge --ask app-text/mdview
+```
+
+**From source** (any distribution, system-wide):
+
+```sh
+meson setup build --prefix=/usr
+meson install -C build
+```
+
+**Without packaging** (current user only, no root):
+
 ```sh
 ./install.sh
 ```
 
-This copies the app to `~/.local/bin/mdview` and adds a desktop entry. To make
-it the default viewer for Markdown files:
+To make mdview the default viewer for Markdown files:
 
 ```sh
 xdg-mime default io.github.vzhn.mdview.desktop text/markdown
@@ -64,7 +93,28 @@ mypy mdview.py tests                                  # needs pygobject-stubs, t
 shellcheck install.sh
 desktop-file-validate data/*.desktop
 python3 -m pytest tests                               # needs the runtime dependencies
+meson setup build && meson test -C build              # validates desktop + AppStream files
 ```
+
+## Releasing
+
+1. Bump the version in all four places (the release workflow refuses a tag
+   that does not match them):
+   - `meson.build`
+   - `debian/changelog` (add an entry, e.g. with `dch -v X.Y.Z`)
+   - `packaging/rpm/mdview.spec` (`Version:` and a `%changelog` entry)
+   - `data/io.github.vzhn.mdview.metainfo.xml` (a new `<release>` entry)
+2. Copy the Gentoo ebuild to the new version:
+   `git mv packaging/gentoo/app-text/mdview/mdview-OLD.ebuild …/mdview-X.Y.Z.ebuild`
+3. Commit, then tag and push:
+
+   ```sh
+   git tag vX.Y.Z && git push origin main vX.Y.Z
+   ```
+
+The [release workflow](.github/workflows/release.yml) builds the source
+tarball, the `.deb` (Debian 13) and the `.rpm` (latest Fedora), and publishes
+them as a GitHub release.
 
 ## License
 
