@@ -100,8 +100,11 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+        # artifacts keep their directory layout (e.g. RPMS/noarch/), so collect files
         run: |
-          gh release create "$GITHUB_REF_NAME" artifacts/* \
+          mapfile -t files < <(find artifacts -type f)
+          printf '%s\n' "${files[@]}"
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --title "mdview ${{ needs.dist.outputs.version }}" \
             --generate-notes
