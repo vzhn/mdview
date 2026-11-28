@@ -4,27 +4,29 @@
 Usage: mdview [FILE.md ...]
 Reloads automatically when the file changes on disk.
 """
+
+import contextlib
 import html
 import re
 import sys
 
 import gi
 
+gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("WebKit", "6.0")
-from gi.repository import Adw, Gio, GLib, Gtk, WebKit  # noqa: E402
-
-from markdown_it import MarkdownIt  # noqa: E402
-from pygments import highlight  # noqa: E402
-from pygments.formatters import HtmlFormatter  # noqa: E402
-from pygments.lexers import get_lexer_by_name  # noqa: E402
-from pygments.util import ClassNotFound  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, WebKit
+from markdown_it import MarkdownIt
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
+from pygments.util import ClassNotFound
 
 APP_ID = "io.github.vzhn.mdview"
 
 
-def _highlight(code, lang, _attrs):
+def _highlight(code: str, lang: str, _attrs: str) -> str:
     try:
         lexer = get_lexer_by_name(lang) if lang else None
     except ClassNotFound:
@@ -72,13 +74,14 @@ PYG_CSS = (
 TASK_RE = re.compile(r"<li>(<p>)?\[([ xX])\] ")
 
 
-def render(text, title):
+def _task_item(m: re.Match[str]) -> str:
+    checked = " checked" if m.group(2) != " " else ""
+    return f'<li class="task">{m.group(1) or ""}<input type="checkbox" disabled{checked}> '
+
+
+def render(text: str, title: str) -> str:
     body = MD.render(text)
-    body = TASK_RE.sub(
-        lambda m: '<li class="task">%s<input type="checkbox" disabled%s> '
-        % (m.group(1) or "", " checked" if m.group(2) != " " else ""),
-        body,
-    )
+    body = TASK_RE.sub(_task_item, body)
     return (
         f"<!doctype html><html><head><meta charset='utf-8'>"
         f"<title>{html.escape(title)}</title><style>{CSS}\n{PYG_CSS}</style>"
@@ -89,8 +92,8 @@ def render(text, title):
 class ViewerWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, default_width=900, default_height=1000)
-        self.file = None
-        self.monitor = None
+        self.file: Gio.File | None = None
+        self.monitor: Gio.FileMonitor | None = None
         self.scroll_y = 0
 
         self.title = Adw.WindowTitle(title="Markdown Viewer")
@@ -122,8 +125,8 @@ class ViewerWindow(Adw.ApplicationWindow):
         view.add_top_bar(header)
         self.set_content(view)
 
-        drop = Gtk.DropTarget.new(Gio.File, Gdk_ACTION_COPY)
-        drop.connect("drop", lambda _t, f, *_: (self.load(f), True)[1])
+        drop = Gtk.DropTarget.new(Gio.File, Gdk.DragAction.COPY)
+        drop.connect("drop", self.on_drop)
         self.add_controller(drop)
 
         for name, accel, cb in (
@@ -137,6 +140,10 @@ class ViewerWindow(Adw.ApplicationWindow):
             app.set_accels_for_action(f"win.{name}", [accel])
 
     # --- file handling -------------------------------------------------
+    def on_drop(self, _target: Gtk.DropTarget, gfile: Gio.File, _x: float, _y: float) -> bool:
+        self.load(gfile)
+        return True
+
     def choose_file(self):
         dialog = Gtk.FileDialog(title="Open Markdown File")
         f = Gtk.FileFilter(name="Markdown")
@@ -150,14 +157,12 @@ class ViewerWindow(Adw.ApplicationWindow):
             dialog.set_initial_folder(self.file.get_parent())
 
         def done(dlg, res):
-            try:
+            with contextlib.suppress(GLib.Error):  # raised when the user cancels
                 self.load(dlg.open_finish(res))
-            except GLib.Error:
-                pass  # cancelled
 
         dialog.open(self, None, done)
 
-    def load(self, gfile):
+    def load(self, gfile: Gio.File) -> None:
         self.file = gfile
         if self.monitor:
             self.monitor.cancel()
@@ -168,8 +173,9 @@ class ViewerWindow(Adw.ApplicationWindow):
 
     def reload(self):
         if self.file:
-            self.web.evaluate_javascript("window.scrollY", -1, None, None, None,
-                                         self._got_scroll_then_render)
+            self.web.evaluate_javascript(
+                "window.scrollY", -1, None, None, None, self._got_scroll_then_render
+            )
 
     def _got_scroll_then_render(self, web, res):
         try:
@@ -178,9 +184,11 @@ class ViewerWindow(Adw.ApplicationWindow):
             self.scroll_y = 0
         self.render_file()
 
-    def render_file(self):
+    def render_file(self) -> None:
+        if self.file is None:
+            return
         try:
-            ok, data, _ = self.file.load_contents(None)
+            _ok, data, _etag = self.file.load_contents(None)
             text = data.decode("utf-8", errors="replace")
         except GLib.Error as e:
             self.title.set_subtitle("")
@@ -188,24 +196,29 @@ class ViewerWindow(Adw.ApplicationWindow):
             self.status.set_description(e.message)
             self.stack.set_visible_child_name("empty")
             return
-        name = self.file.get_basename()
+        name = self.file.get_basename() or self.file.get_uri()
         self.title.set_title(name)
         parent = self.file.get_parent()
-        self.title.set_subtitle(parent.get_path() if parent and parent.get_path() else "")
+        self.title.set_subtitle((parent.get_path() if parent else None) or "")
         base = parent.get_uri() + "/" if parent else None
         self.web.load_html(render(text, name), base)
         self.stack.set_visible_child_name("doc")
 
     def on_file_changed(self, _mon, _f, _other, event):
-        if event in (Gio.FileMonitorEvent.CHANGES_DONE_HINT, Gio.FileMonitorEvent.CREATED,
-                     Gio.FileMonitorEvent.RENAMED, Gio.FileMonitorEvent.MOVED_IN):
+        if event in (
+            Gio.FileMonitorEvent.CHANGES_DONE_HINT,
+            Gio.FileMonitorEvent.CREATED,
+            Gio.FileMonitorEvent.RENAMED,
+            Gio.FileMonitorEvent.MOVED_IN,
+        ):
             self.reload()
 
     # --- web view --------------------------------------------------------
     def on_load_changed(self, web, event):
         if event == WebKit.LoadEvent.FINISHED and self.scroll_y:
-            web.evaluate_javascript(f"window.scrollTo(0, {self.scroll_y})", -1,
-                                    None, None, None, None, None)
+            web.evaluate_javascript(
+                f"window.scrollTo(0, {self.scroll_y})", -1, None, None, None, None, None
+            )
 
     def on_decide_policy(self, _web, decision, kind):
         if kind != WebKit.PolicyDecisionType.NAVIGATION_ACTION:
@@ -214,26 +227,27 @@ class ViewerWindow(Adw.ApplicationWindow):
         if action.get_navigation_type() != WebKit.NavigationType.LINK_CLICKED:
             return False
         uri = action.get_request().get_uri()
-        base = self.file.get_parent().get_uri() + "/" if self.file else None
-        if "#" in uri and uri.split("#")[0] in (base, self.file and self.file.get_uri()):
+        parent = self.file.get_parent() if self.file else None
+        here = (parent.get_uri() + "/" if parent else None, self.file and self.file.get_uri())
+        if "#" in uri and uri.split("#")[0] in here:
             return False  # in-page anchor: let WebKit scroll to it
         decision.ignore()
         target = Gio.File.new_for_uri(uri.split("#")[0])
-        if uri.startswith("file:") and target.get_basename().lower().endswith(
-                (".md", ".markdown")):
+        if uri.startswith("file:") and (target.get_basename() or "").lower().endswith(
+            (".md", ".markdown")
+        ):
             self.load(target)  # follow links between markdown files in-app
         else:
             Gtk.UriLauncher.new(uri).launch(self, None, None, None)
         return True
 
 
-Gdk_ACTION_COPY = 1  # Gdk.DragAction.COPY, avoids importing Gdk just for this
-
-
 class App(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID,
-                         flags=Gio.ApplicationFlags.HANDLES_OPEN | Gio.ApplicationFlags.NON_UNIQUE)
+        super().__init__(
+            application_id=APP_ID,
+            flags=Gio.ApplicationFlags.HANDLES_OPEN | Gio.ApplicationFlags.NON_UNIQUE,
+        )
 
     def do_activate(self):
         ViewerWindow(self).present()

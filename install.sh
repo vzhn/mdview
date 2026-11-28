@@ -1,21 +1,16 @@
 #!/bin/sh
 # Installs mdview for the current user (~/.local).
-set -e
+set -eu
 here=$(dirname "$0")
+app_id=io.github.vzhn.mdview
+apps="$HOME/.local/share/applications"
+
 install -Dm755 "$here/mdview.py" "$HOME/.local/bin/mdview"
-mkdir -p "$HOME/.local/share/applications"
-cat > "$HOME/.local/share/applications/io.github.vzhn.mdview.desktop" <<DESK
-[Desktop Entry]
-Type=Application
-Name=Markdown Viewer
-Comment=View Markdown files
-Exec=$HOME/.local/bin/mdview %F
-Icon=text-x-generic
-Terminal=false
-Categories=Utility;Viewer;GTK;
-MimeType=text/markdown;text/x-markdown;
-StartupNotify=true
-DESK
-update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+mkdir -p "$apps"
+# Use the absolute path: ~/.local/bin is not always on the desktop session's PATH.
+sed "s|^Exec=mdview|Exec=$HOME/.local/bin/mdview|" \
+    "$here/data/$app_id.desktop" > "$apps/$app_id.desktop"
+update-desktop-database "$apps" 2>/dev/null || true
+
 echo "Installed. Make it the default for .md files with:"
-echo "  xdg-mime default io.github.vzhn.mdview.desktop text/markdown"
+echo "  xdg-mime default $app_id.desktop text/markdown"

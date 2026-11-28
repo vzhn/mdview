@@ -53,6 +53,19 @@ xdg-mime default io.github.vzhn.mdview.desktop text/markdown
 mdview README.md
 ```
 
+## Development
+
+Checks run in CI on every push and pull request
+([.github/workflows/ci.yml](.github/workflows/ci.yml)). To run them locally:
+
+```sh
+ruff check . && ruff format --check .                 # lint + formatting
+mypy mdview.py tests                                  # needs pygobject-stubs, types-Pygments
+shellcheck install.sh
+desktop-file-validate data/*.desktop
+python3 -m pytest tests                               # needs the runtime dependencies
+```
+
 ## License
 
 MIT
