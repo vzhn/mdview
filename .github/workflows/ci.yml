@@ -12,12 +12,15 @@ jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install linters
-        run: pip install ruff mypy pygobject-stubs types-Pygments
+        run: |
+          pip install ruff mypy types-Pygments
+          # stubs only: skip building PyGObject itself, which needs cairo headers
+          pip install --no-deps pygobject-stubs
       - name: ruff check
         run: ruff check --output-format=github .
       - name: ruff format
@@ -35,7 +38,7 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install runtime dependencies
         run: |
           sudo apt-get update
